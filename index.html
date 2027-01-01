@@ -1,0 +1,51 @@
+  <script>
+    const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score"), bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay"), titleEl = document.getElementById("title"), subtitleEl = document.getElementById("subtitle");
+    const startBtn = document.getElementById("startBtn"), leftBtn = document.getElementById("leftBtn"), rightBtn = document.getElementById("rightBtn");
+    const LANES = 3, laneW = canvas.width / LANES, carW = 64, carH = 112, playerY = canvas.height - carH - 24;
+    let best = Number(localStorage.getItem("crash_car_best") || 0); bestEl.textContent = best;
+    let running = false, score = 0, speed = 5.5, roadOffset = 0, spawnTimer = 0, lane = 1;
+    let playerX = laneW + (laneW - carW) / 2, enemies = [], keys = { left: false, right: false };
+
+    function reset() { score = 0; speed = 5.5; spawnTimer = 0; enemies = []; lane = 1; playerX = laneW + (laneW - carW) / 2; scoreEl.textContent = 0; }
+    function start() { reset(); running = true; overlay.classList.add("hidden"); }
+    function over() {
+      running = false;
+      if (score > best) { best = score; localStorage.setItem("crash_car_best", String(best)); bestEl.textContent = best; }
+      titleEl.textContent = "Crash!"; subtitleEl.textContent = "Score: " + score; startBtn.textContent = "Play Again"; overlay.classList.remove("hidden");
+    }
+    function drawRoad() {
+      ctx.fillStyle = "#334155"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, 14, canvas.height); ctx.fillRect(canvas.width - 14, 0, 14, canvas.height);
+      roadOffset = (roadOffset + speed) % 60; ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 5; ctx.setLineDash([32, 28]); ctx.lineDashOffset = -roadOffset;
+      for (let i = 1; i < LANES; i++) { ctx.beginPath(); ctx.moveTo(i * laneW, -60); ctx.lineTo(i * laneW, canvas.height + 60); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    function drawCar(x, y, c, p) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x, y, carW, carH, 12); ctx.fill();
+      ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.roundRect(x + 9, y + 18, carW - 18, 24, 6); ctx.fill();
+      ctx.fillStyle = p ? "#fef08a" : "#fca5a5";
+      ctx.fillRect(x + 8, p ? y + 4 : y + carH - 12, 12, 8); ctx.fillRect(x + carW - 20, p ? y + 4 : y + carH - 12, 12, 8);
+    }
+    function update() {
+      if (!running) return;
+      if (keys.left) { lane = Math.max(0, lane - 1); keys.left = false; }
+      if (keys.right) { lane = Math.min(LANES - 1, lane + 1); keys.right = false; }
+      playerX += (lane * laneW + (laneW - carW) / 2 - playerX) * 0.28;
+      if (++spawnTimer >= Math.max(26, 56 - Math.floor(score / 120))) {
+        spawnTimer = 0; const l = Math.floor(Math.random() * LANES), colors = ["#ef4444", "#f97316", "#a855f7", "#eab308"];
+        enemies.push({ x: l * laneW + (laneW - carW) / 2, y: -carH - 10, s: speed + Math.random() * 1.6, c: colors[Math.floor(Math.random() * colors.length)] });
+      }
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i]; e.y += e.s;
+        if (playerX + 8 < e.x + carW - 8 && playerX + carW - 8 > e.x + 8 && playerY + 10 < e.y + carH - 10 && playerY + carH - 10 > e.y + 10) return over();
+        if (e.y > canvas.height + 40) { enemies.splice(i, 1); score += 10; scoreEl.textContent = score; speed = Math.min(13, speed + 0.12); }
+      }
+    }
+    function loop() { drawRoad(); drawCar(playerX, playerY, "#38bdf8", true); enemies.forEach(e => drawCar(e.x, e.y, e.c, false)); update(); requestAnimationFrame(loop); }
+    window.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true; if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true; if (!running && (e.key === " " || e.key === "Enter")) start(); });
+    leftBtn.addEventListener("pointerdown", () => keys.left = true); rightBtn.addEventListener("pointerdown", () => keys.right = true); startBtn.addEventListener("click", start); loop();
+  </script>
+</body>
+</html>
